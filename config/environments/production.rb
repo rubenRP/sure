@@ -69,8 +69,11 @@ Rails.application.configure do
   # want to log everything, set the level to "debug".
   config.log_level = ENV.fetch("RAILS_LOG_LEVEL", "info")
 
+  # The cache shares Redis with Sidekiq, and most cache keys embed record versions, so
+  # superseded entries are never read again. A default TTL lets Redis drop them instead
+  # of filling the instance (small hosted plans would otherwise reject Sidekiq writes).
   if ENV["REDIS_URL"].present?
-    config.cache_store = :redis_cache_store, { url: ENV["REDIS_URL"] }
+    config.cache_store = :redis_cache_store, { url: ENV["REDIS_URL"], expires_in: 1.day }
   end
 
   config.action_mailer.perform_caching = false

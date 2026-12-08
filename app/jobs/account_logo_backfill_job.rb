@@ -16,7 +16,8 @@ class AccountLogoBackfillJob < ApplicationJob
     batch = accounts.where(cursor ? [ "accounts.id > ?", cursor ] : nil).limit(batch_size).to_a
     batch = accounts.limit(batch_size).to_a if batch.empty? && cursor
 
-    Rails.cache.write(CURSOR_KEY, (batch.last.id if batch.size == batch_size))
+    # Outlive the cache's one-day default, so the next nightly run still finds it.
+    Rails.cache.write(CURSOR_KEY, (batch.last.id if batch.size == batch_size), expires_in: 1.week)
     batch.each { |account| AccountLogoFetchJob.perform_paced(account) }
   end
 
