@@ -69,11 +69,17 @@ Rails.application.configure do
   # want to log everything, set the level to "debug".
   config.log_level = ENV.fetch("RAILS_LOG_LEVEL", "info")
 
-  # The cache shares Redis with Sidekiq, and most cache keys embed record versions, so
-  # superseded entries are never read again. A default TTL lets Redis drop them instead
-  # of filling the instance (small hosted plans would otherwise reject Sidekiq writes).
   if ENV["REDIS_URL"].present?
-    config.cache_store = :redis_cache_store, { url: ENV["REDIS_URL"], expires_in: 1.day }
+    # Required explicitly, as lib/allowed_hosts is below: the autoloader is not
+    # set up yet.
+    require_relative "../../lib/cache_store_options"
+    config.cache_store = :redis_cache_store, CacheStoreOptions.build
+
+    if (rejected_expiry = CacheStoreOptions.rejected_expiry)
+      config.after_initialize do
+        Rails.logger.warn("Ignoring CACHE_DEFAULT_EXPIRY_DAYS=#{rejected_expiry.inspect}: it must be a whole number above 0. Using #{CacheStoreOptions::DEFAULT_EXPIRY_DAYS}.")
+      end
+    end
   end
 
   config.action_mailer.perform_caching = false
